@@ -1,0 +1,35 @@
+{
+  "common": {
+    "loading": "Загрузка...",
+    "logout": "Выйти"
+  },
+  "auth": {
+    "loginTitle": "Вход в систему",
+    "loginLabel": "Логин",
+    "passwordLabel": "Пароль",
+    "submit": "Войти",
+    "errors": {
+      "invalidCredentials": "Неверный логин или пароль",
+      "tooManyAttempts": "Слишком много попыток. Повторите позже",
+      "network": "Не удалось связаться с сервером",
+      "passwordsDoNotMatch": "Новые пароли не совпадают",
+      "wrongOldPassword": "Текущий пароль неверен",
+      "mustDifferFromOld": "Новый пароль должен отличаться от текущего",
+      "passwordRequirementsNotMet": "Пароль не соответствует требованиям (минимум 8 символов, не должен быть простым или состоять только из цифр)"
+    },
+    "changePasswordTitle": "Смена пароля",
+    "changePasswordForced": "При первом входе необходимо сменить пароль",
+    "oldPasswordLabel": "Текущий пароль",
+    "newPasswordLabel": "Новый пароль",
+    "confirmPasswordLabel": "Подтвердите новый пароль",
+    "changePasswordSubmit": "Сохранить"
+  },
+  "cabinet": {
+    "title": "Кабинет учащегося",
+    "greeting": "Добро пожаловать, {{login}}"
+  },
+  "review": {
+    "title": "Панель сотрудника",
+    "greeting": "Добро пожаловать, {{login}} ({{role}})"
+  }
+}
