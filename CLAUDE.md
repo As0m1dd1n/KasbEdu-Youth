@@ -24,7 +24,7 @@ slow or unreliable connections. **Losing their typed work is the worst possible 
 - **Backend:** Python 3.12, Django 5, Django REST Framework, PostgreSQL 16
 - **Frontend:** React 18, Vite, TypeScript, Tailwind CSS, TanStack Query, React Router
 - **Async:** Celery + Redis (imports, XLSX exports only — nothing user-blocking)
-- **Dev:** Docker Compose, `uv` for Python deps, `pnpm` for JS
+- **Dev:** local Postgres 16 + Redis (Homebrew services), `uv` for Python deps, `pnpm` for JS
 - **Test:** pytest + pytest-django + factory_boy · Vitest + Testing Library
 
 Do not add a dependency without saying why in the commit message. No GraphQL, no
@@ -57,7 +57,6 @@ frontend/
     locales/            uz.json, ru.json
 docs/
   SPEC.md
-docker-compose.yml
 ```
 
 One Django app per bounded context. An app never imports models from another app's
@@ -68,11 +67,14 @@ internals — go through a service function in that app's `services.py`.
 ## Commands
 
 ```bash
-docker compose up                       # everything
-docker compose exec api pytest          # backend tests
-docker compose exec api python manage.py makemigrations
-docker compose exec api ruff check --fix . && ruff format .
-docker compose exec api mypy .
+brew services start postgresql@16 redis   # once per machine; createuser -s kta && createdb -O kta kta
+cd backend && uv run python manage.py runserver
+cd frontend && pnpm dev                   # everything, two terminals
+
+uv run pytest                             # backend tests (run from backend/)
+uv run python manage.py makemigrations
+uv run ruff check --fix . && uv run ruff format .
+uv run mypy .
 cd frontend && pnpm test && pnpm lint && pnpm tsc --noEmit
 ```
 

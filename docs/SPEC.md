@@ -400,7 +400,7 @@ a downloadable error report.
 
 | Phase | Deliverable | Done when |
 |---|---|---|
-| 0 | Repo, Docker Compose (Postgres + Django + Vite), CI, linting | `docker compose up` serves both |
+| 0 | Repo, local Postgres/Redis + Django + Vite, CI, linting | `manage.py runserver` + `pnpm dev` serve both |
 | 1 | Custom user, roles, scope permissions, login page, forced password change | An operator and a student can log in and see different shells |
 | 2 | Geo + texnikum models, SOATO import, directory models + seed migration | Cascading yo'nalish → soha select works from the API |
 | 3 | Student import (XLSX source), account generation | A spreadsheet of students becomes working cabinets |
