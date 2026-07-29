@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Pencil, Plus, Star, X } from 'lucide-react'
+import { Download, Eye, FileText, Pencil, Plus, Star, X } from 'lucide-react'
 import { Badge, Button, Modal, Textarea, useToast } from '../../components/ui'
-import { downloadFile } from '../../api/client'
+import { downloadFile, viewFile } from '../../api/client'
 import {
   approveApplication,
   deleteDocument,
@@ -143,13 +143,24 @@ export function ApplicationDetailModal({ id, onClose }: { id: number; onClose: (
                 <div className="mt-2 flex flex-col gap-1">
                   {a.documents.map((doc) => (
                     <div key={doc.id} className="flex w-fit items-center gap-2">
-                      <button
-                        onClick={() => downloadFile(documentDownloadUrl(doc.id), doc.original_name)}
-                        className="flex items-center gap-2 text-sm text-slate-600 hover:text-blue"
-                      >
+                      <span className="flex items-center gap-2 text-sm text-slate-600">
                         <FileText className="h-3.5 w-3.5" />
                         {doc.original_name}
                         <span className="text-slate-400">({formatBytes(doc.size_bytes)})</span>
+                      </span>
+                      <button
+                        onClick={() => viewFile(documentDownloadUrl(doc.id))}
+                        title="Ko'rish"
+                        className="rounded p-0.5 text-slate-400 hover:bg-blue/10 hover:text-blue"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => downloadFile(documentDownloadUrl(doc.id), doc.original_name)}
+                        title="Yuklab olish"
+                        className="rounded p-0.5 text-slate-400 hover:bg-blue/10 hover:text-blue"
+                      >
+                        <Download className="h-3.5 w-3.5" />
                       </button>
                       {canEditDocs && (
                         <button

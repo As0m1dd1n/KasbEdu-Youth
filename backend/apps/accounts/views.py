@@ -52,9 +52,7 @@ class LoginView(APIView):
         password = serializer.validated_data["password"]
         ip = get_request_context().get("ip")
 
-        generic_error = Response(
-            {"detail": "Login yoki parol noto'g'ri."}, status=status.HTTP_401_UNAUTHORIZED
-        )
+        generic_error = Response({"detail": "Login yoki parol noto'g'ri."}, status=status.HTTP_401_UNAUTHORIZED)
 
         if services.is_locked_out(login, ip):
             return Response(

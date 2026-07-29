@@ -32,10 +32,10 @@ class Application(SoftDeleteModel):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-academic_year"]
-        constraints = [
-            models.UniqueConstraint(fields=["student", "academic_year"], name="application_student_year_unique"),
-        ]
+        ordering = ["-academic_year", "-created_at"]
+        # No (student, academic_year) uniqueness — a student may submit any
+        # number of anketas in a year (rule 3); services.get_or_create_draft
+        # is what keeps at most one DRAFT/RETURNED "open" at a time.
 
     def __str__(self) -> str:
         return f"{self.student} — {self.academic_year}"

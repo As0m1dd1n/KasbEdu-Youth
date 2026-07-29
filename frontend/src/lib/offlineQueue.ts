@@ -1,6 +1,7 @@
 import { openDB, type IDBPDatabase } from 'idb'
 
 interface PendingEdit {
+  achievementId: number
   recordId: number
   version: number
   direction?: number
@@ -18,9 +19,17 @@ let dbPromise: Promise<IDBPDatabase> | null = null
 
 function getDb() {
   if (!dbPromise) {
-    dbPromise = openDB(DB_NAME, 1, {
-      upgrade(db) {
-        db.createObjectStore(STORE, { keyPath: 'recordId' })
+    dbPromise = openDB(DB_NAME, 2, {
+      upgrade(db, oldVersion) {
+        if (oldVersion < 1) {
+          db.createObjectStore(STORE, { keyPath: 'recordId' })
+        }
+        if (oldVersion < 2) {
+          // v1 keyed drafts by registry row; a row can now hold several
+          // achievements, each saved independently — rebuild keyed by achievement.
+          db.deleteObjectStore(STORE)
+          db.createObjectStore(STORE, { keyPath: 'achievementId' })
+        }
       },
     })
   }
@@ -32,9 +41,9 @@ export async function saveDraft(edit: PendingEdit): Promise<void> {
   await db.put(STORE, edit)
 }
 
-export async function getDraft(recordId: number): Promise<PendingEdit | undefined> {
+export async function getDraft(achievementId: number): Promise<PendingEdit | undefined> {
   const db = await getDb()
-  return db.get(STORE, recordId)
+  return db.get(STORE, achievementId)
 }
 
 export async function getAllDrafts(): Promise<PendingEdit[]> {
@@ -42,9 +51,9 @@ export async function getAllDrafts(): Promise<PendingEdit[]> {
   return db.getAll(STORE)
 }
 
-export async function deleteDraft(recordId: number): Promise<void> {
+export async function deleteDraft(achievementId: number): Promise<void> {
   const db = await getDb()
-  await db.delete(STORE, recordId)
+  await db.delete(STORE, achievementId)
 }
 
 export type { PendingEdit }

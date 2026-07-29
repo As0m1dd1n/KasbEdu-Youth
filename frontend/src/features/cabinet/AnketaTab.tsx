@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { FileText, Plus, Send, Star, Trash2 } from 'lucide-react'
+import { Download, Eye, FileText, Plus, Send, Star, Trash2 } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, FileUpload, Select, Textarea, useToast } from '../../components/ui'
-import { downloadFile } from '../../api/client'
+import { downloadFile, viewFile } from '../../api/client'
 import {
   createAchievement,
   deleteAchievement,
@@ -171,22 +171,35 @@ export function AnketaTab({ application, directions, levels, results }: AnketaTa
               <div className="mt-3 flex flex-col gap-1.5">
                 {achievement.documents.map((doc) => (
                   <div key={doc.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
-                    <button
-                      onClick={() => downloadFile(documentDownloadUrl(doc.id), doc.original_name)}
-                      className="flex items-center gap-2 text-slate-700 hover:text-blue"
-                    >
+                    <span className="flex items-center gap-2 text-slate-700">
                       <FileText className="h-4 w-4" />
                       {doc.original_name}
                       <span className="text-slate-400">({formatBytes(doc.size_bytes)})</span>
-                    </button>
-                    {editable && (
+                    </span>
+                    <div className="flex items-center gap-1">
                       <button
-                        onClick={() => deleteDocMutation.mutate(doc.id)}
-                        className="text-slate-400 hover:text-red-600"
+                        onClick={() => viewFile(documentDownloadUrl(doc.id))}
+                        title="Ko'rish"
+                        className="rounded p-1 text-slate-400 hover:bg-blue/10 hover:text-blue"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Eye className="h-3.5 w-3.5" />
                       </button>
-                    )}
+                      <button
+                        onClick={() => downloadFile(documentDownloadUrl(doc.id), doc.original_name)}
+                        title="Yuklab olish"
+                        className="rounded p-1 text-slate-400 hover:bg-blue/10 hover:text-blue"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </button>
+                      {editable && (
+                        <button
+                          onClick={() => deleteDocMutation.mutate(doc.id)}
+                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
                 {editable && achievement.documents.length < 5 && (

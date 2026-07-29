@@ -1,12 +1,46 @@
 import { Fragment } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { Award } from 'lucide-react'
-import { Badge, Card, EmptyState } from '../../components/ui'
+import { Badge, Card, EmptyState, PageSpinner } from '../../components/ui'
+import { getMyApplicationHistory } from '../../api/applications'
 import { formatDateTime } from '../../lib/formatters'
 import { APPLICATION_STATUS_TONE } from '../../lib/status'
 import type { Application } from '../../api/types'
 
-export function YutuqlarimTab({ application }: { application: Application }) {
+/** A student can submit more than one anketa (rule 3) — this lists every
+ * past submission, newest first, not just whichever one is currently open
+ * for editing in the Anketa tab. */
+export function YutuqlarimTab() {
+  const { data: applications, isLoading } = useQuery({
+    queryKey: ['myApplicationHistory'],
+    queryFn: getMyApplicationHistory,
+  })
+
+  if (isLoading) return <PageSpinner />
+
+  if (!applications || applications.length === 0) {
+    return (
+      <Card>
+        <EmptyState
+          icon={<Award className="h-8 w-8" />}
+          title="Hozircha yuborilgan anketa yo'q"
+          description="Anketa yuborilgach, yutuqlaringiz shu yerda ko'rinadi."
+        />
+      </Card>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {applications.map((application) => (
+        <ApplicationCard key={application.id} application={application} />
+      ))}
+    </div>
+  )
+}
+
+function ApplicationCard({ application }: { application: Application }) {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
       <Card className="overflow-x-auto">

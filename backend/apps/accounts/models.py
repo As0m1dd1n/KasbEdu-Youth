@@ -35,12 +35,8 @@ class User(AbstractBaseUser):
     login = models.CharField(max_length=64, unique=True)
     role = models.CharField(max_length=32, choices=Role.choices)
 
-    texnikum = models.ForeignKey(
-        "geo.Texnikum", null=True, blank=True, on_delete=models.PROTECT, related_name="users"
-    )
-    region = models.ForeignKey(
-        "geo.Region", null=True, blank=True, on_delete=models.PROTECT, related_name="users"
-    )
+    texnikum = models.ForeignKey("geo.Texnikum", null=True, blank=True, on_delete=models.PROTECT, related_name="users")
+    region = models.ForeignKey("geo.Region", null=True, blank=True, on_delete=models.PROTECT, related_name="users")
 
     is_active = models.BooleanField(default=True)
     must_change_password = models.BooleanField(default=True)

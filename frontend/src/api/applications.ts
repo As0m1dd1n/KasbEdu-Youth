@@ -5,6 +5,9 @@ import type { Achievement, Application, Paginated, ReviewQueueItem } from './typ
 
 export const getMyApplication = () => apiFetch<Application>('/me/application/')
 export const submitMyApplication = () => apiFetch<Application>('/me/application/submit/', { method: 'POST' })
+// Every anketa the student has ever submitted — a new one starting after an
+// earlier approval (rule 3) must not make the earlier one's achievements vanish.
+export const getMyApplicationHistory = () => apiFetch<Application[]>('/me/applications/')
 
 export interface AchievementInput {
   direction: number

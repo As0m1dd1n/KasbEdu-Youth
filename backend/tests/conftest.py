@@ -23,8 +23,12 @@ def geo(db):
     texnikum2 = Texnikum.objects.create(district=district2, name="Boshqa texnikum", code="TST-TX-2")
 
     return {
-        "region": region, "district": district, "texnikum": texnikum,
-        "region2": region2, "district2": district2, "texnikum2": texnikum2,
+        "region": region,
+        "district": district,
+        "texnikum": texnikum,
+        "region2": region2,
+        "district2": district2,
+        "texnikum2": texnikum2,
     }
 
 
@@ -40,12 +44,21 @@ def directories(db):
 @pytest.fixture
 def student_user(db, geo):
     user = User.objects.create_user(
-        login="STU-TEST-1", password="InitialPass1", role=User.Role.STUDENT,
-        texnikum=geo["texnikum"], must_change_password=False,
+        login="STU-TEST-1",
+        password="InitialPass1",
+        role=User.Role.STUDENT,
+        texnikum=geo["texnikum"],
+        must_change_password=False,
     )
     StudentProfile.objects.create(
-        user=user, external_id="STU-TEST-1", last_name="Testov", first_name="Ali",
-        texnikum=geo["texnikum"], course=1, region=geo["region"], district=geo["district"],
+        user=user,
+        external_id="STU-TEST-1",
+        last_name="Testov",
+        first_name="Ali",
+        texnikum=geo["texnikum"],
+        course=1,
+        region=geo["region"],
+        district=geo["district"],
         phone="+998900000001",
     )
     return user
@@ -54,23 +67,32 @@ def student_user(db, geo):
 @pytest.fixture
 def operator_user(db, geo):
     return User.objects.create_user(
-        login="op-test-1", password="OperPass1", role=User.Role.TEXNIKUM_OPERATOR,
-        texnikum=geo["texnikum"], must_change_password=False,
+        login="op-test-1",
+        password="OperPass1",
+        role=User.Role.TEXNIKUM_OPERATOR,
+        texnikum=geo["texnikum"],
+        must_change_password=False,
     )
 
 
 @pytest.fixture
 def other_texnikum_operator(db, geo):
     return User.objects.create_user(
-        login="op-test-2", password="OperPass1", role=User.Role.TEXNIKUM_OPERATOR,
-        texnikum=geo["texnikum2"], must_change_password=False,
+        login="op-test-2",
+        password="OperPass1",
+        role=User.Role.TEXNIKUM_OPERATOR,
+        texnikum=geo["texnikum2"],
+        must_change_password=False,
     )
 
 
 @pytest.fixture
 def superadmin_user(db):
     return User.objects.create_user(
-        login="super-test-1", password="SuperPass1", role=User.Role.SUPERADMIN, must_change_password=False,
+        login="super-test-1",
+        password="SuperPass1",
+        role=User.Role.SUPERADMIN,
+        must_change_password=False,
     )
 
 

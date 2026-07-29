@@ -148,9 +148,8 @@ export interface ReviewQueueItem {
   documents_count: number
 }
 
-export interface GiftedRecord {
+export interface GiftedRecordAchievement {
   id: number
-  academic_year: number
   direction: number
   direction_name: string
   field: number
@@ -160,6 +159,13 @@ export interface GiftedRecord {
   result: number
   result_name: string
   note: string
+  is_primary: boolean
+}
+
+export interface GiftedRecord {
+  id: number
+  academic_year: number
+  achievements: GiftedRecordAchievement[]
   row_state: 'DRAFT' | 'SAVED' | 'LOCKED'
   row_state_display: string
   saved_at: string | null

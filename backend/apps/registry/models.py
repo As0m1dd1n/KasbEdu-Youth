@@ -5,9 +5,12 @@ from apps.common.models import SoftDeleteModel
 
 
 class GiftedRecord(SoftDeleteModel):
-    """One row per approved student, per academic year — the 'Dehqonobod tumani
-    iqtidorli yoshlar ko'rsatkichlari' table. Snapshot fields are captured at
-    save time so a past year's report reproduces what was true then (rule 4).
+    """One row per student, per academic year — the 'Dehqonobod tumani
+    iqtidorli yoshlar ko'rsatkichlari' table. A student can have several
+    approved anketas in the same year (each contributing its own achievements
+    below), so this row is an aggregate container, not tied to one Application.
+    Snapshot fields are captured/refreshed at save time so a past year's
+    report reproduces what was true then (rule 4).
     """
 
     class RowState(models.TextChoices):
@@ -16,16 +19,7 @@ class GiftedRecord(SoftDeleteModel):
         LOCKED = "LOCKED", "Yakunlangan"
 
     student = models.ForeignKey("students.StudentProfile", on_delete=models.PROTECT, related_name="gifted_records")
-    application = models.ForeignKey(
-        "applications.Application", on_delete=models.PROTECT, related_name="gifted_records"
-    )
     academic_year = models.PositiveSmallIntegerField()
-
-    direction = models.ForeignKey("directories.Direction", on_delete=models.PROTECT, related_name="gifted_records")
-    field = models.ForeignKey("directories.Field", on_delete=models.PROTECT, related_name="gifted_records")
-    level = models.ForeignKey("directories.Level", on_delete=models.PROTECT, related_name="gifted_records")
-    result = models.ForeignKey("directories.Result", on_delete=models.PROTECT, related_name="gifted_records")
-    note = models.TextField(blank=True)
 
     row_state = models.CharField(max_length=16, choices=RowState.choices, default=RowState.DRAFT)
     saved_at = models.DateTimeField(null=True, blank=True)
@@ -52,3 +46,31 @@ class GiftedRecord(SoftDeleteModel):
 
     def __str__(self) -> str:
         return f"{self.snapshot_fio} — {self.academic_year}"
+
+
+class GiftedRecordAchievement(models.Model):
+    """One approved achievement contributed to a GiftedRecord by a specific
+    Application's approval. Kept per-application so reversing that one
+    application's approval only removes what it contributed (rule 3 — a
+    student has many achievements, and now potentially many approved anketas
+    contributing to the same year's row)."""
+
+    gifted_record = models.ForeignKey(GiftedRecord, on_delete=models.CASCADE, related_name="achievements")
+    application = models.ForeignKey(
+        "applications.Application", on_delete=models.PROTECT, related_name="gifted_record_achievements"
+    )
+
+    direction = models.ForeignKey("directories.Direction", on_delete=models.PROTECT, related_name="gifted_record_achievements")
+    field = models.ForeignKey("directories.Field", on_delete=models.PROTECT, related_name="gifted_record_achievements")
+    level = models.ForeignKey("directories.Level", on_delete=models.PROTECT, related_name="gifted_record_achievements")
+    result = models.ForeignKey("directories.Result", on_delete=models.PROTECT, related_name="gifted_record_achievements")
+    note = models.TextField(blank=True)
+    is_primary = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-is_primary", "-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.direction} / {self.field} — {self.result}"

@@ -19,9 +19,7 @@ class SummaryView(APIView):
     permission_classes = [HasRole(*STAFF_ROLES)]
 
     def get(self, request):
-        level, scope_id = resolve_scope(
-            request.user, request.query_params.get("level"), request.query_params.get("scope_id")
-        )
+        level, scope_id = resolve_scope(request.user, request.query_params.get("level"), request.query_params.get("scope_id"))
         year = int(request.query_params.get("year", CURRENT_YEAR))
         return Response(services.summary(level, scope_id, year))
 
@@ -30,9 +28,7 @@ class MatrixView(APIView):
     permission_classes = [HasRole(*STAFF_ROLES)]
 
     def get(self, request):
-        level, scope_id = resolve_scope(
-            request.user, request.query_params.get("level"), request.query_params.get("scope_id")
-        )
+        level, scope_id = resolve_scope(request.user, request.query_params.get("level"), request.query_params.get("scope_id"))
         year = int(request.query_params.get("year", CURRENT_YEAR))
         return Response(services.matrix(level, scope_id, year))
 
@@ -41,9 +37,7 @@ class LevelsView(APIView):
     permission_classes = [HasRole(*STAFF_ROLES)]
 
     def get(self, request):
-        level, scope_id = resolve_scope(
-            request.user, request.query_params.get("level"), request.query_params.get("scope_id")
-        )
+        level, scope_id = resolve_scope(request.user, request.query_params.get("level"), request.query_params.get("scope_id"))
         year = int(request.query_params.get("year", CURRENT_YEAR))
         return Response(services.levels_report(level, scope_id, year))
 
@@ -52,9 +46,7 @@ class DynamicsView(APIView):
     permission_classes = [HasRole(*STAFF_ROLES)]
 
     def get(self, request):
-        level, scope_id = resolve_scope(
-            request.user, request.query_params.get("level"), request.query_params.get("scope_id")
-        )
+        level, scope_id = resolve_scope(request.user, request.query_params.get("level"), request.query_params.get("scope_id"))
         years_param = request.query_params.get("years")
         if years_param:
             years = [int(y) for y in years_param.split(",")]
@@ -94,7 +86,5 @@ class ExportDownloadView(APIView):
     permission_classes = [HasRole(*STAFF_ROLES)]
 
     def get(self, request, export_id):
-        export = get_object_or_404(
-            ReportExport, pk=export_id, requested_by=request.user, status=ReportExport.Status.DONE
-        )
+        export = get_object_or_404(ReportExport, pk=export_id, requested_by=request.user, status=ReportExport.Status.DONE)
         return FileResponse(export.file.open("rb"), as_attachment=True, filename=export.file.name.split("/")[-1])

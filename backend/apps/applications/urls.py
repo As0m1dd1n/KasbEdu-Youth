@@ -4,6 +4,7 @@ from apps.applications import views
 
 urlpatterns = [
     path("me/application/", views.MyApplicationView.as_view()),
+    path("me/applications/", views.MyApplicationHistoryView.as_view()),
     path("me/application/submit/", views.SubmitApplicationView.as_view()),
     path("me/application/achievements/", views.AchievementListCreateView.as_view()),
     path("me/application/achievements/<int:achievement_id>/", views.AchievementDetailView.as_view()),

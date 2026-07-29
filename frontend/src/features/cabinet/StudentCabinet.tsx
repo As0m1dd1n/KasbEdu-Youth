@@ -117,12 +117,7 @@ export default function StudentCabinet() {
                   <PageSpinner />
                 ))}
 
-              {tab === 'yutuqlarim' &&
-                (applicationQuery.data ? (
-                  <YutuqlarimTab application={applicationQuery.data} />
-                ) : (
-                  <PageSpinner />
-                ))}
+              {tab === 'yutuqlarim' && <YutuqlarimTab />}
             </motion.div>
           </AnimatePresence>
         </main>

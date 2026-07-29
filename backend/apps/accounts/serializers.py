@@ -19,9 +19,7 @@ class ChangePasswordSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if attrs["old_password"] == attrs["new_password"]:
-            raise serializers.ValidationError(
-                {"new_password": "Yangi parol eskisidan farq qilishi kerak."}
-            )
+            raise serializers.ValidationError({"new_password": "Yangi parol eskisidan farq qilishi kerak."})
         user = self.context["request"].user
         password_validation.validate_password(attrs["new_password"], user=user)
         return attrs

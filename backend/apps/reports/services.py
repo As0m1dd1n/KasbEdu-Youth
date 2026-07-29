@@ -1,6 +1,6 @@
-from django.db.models import Count, QuerySet
+from django.db.models import Count, Max, QuerySet
 
-from apps.registry.models import GiftedRecord
+from apps.registry.models import GiftedRecord, GiftedRecordAchievement
 
 
 def _scope_filter(qs: QuerySet, level: str, scope_id) -> QuerySet:
@@ -11,11 +11,20 @@ def _scope_filter(qs: QuerySet, level: str, scope_id) -> QuerySet:
     return qs
 
 
+def _achievements_for(records: QuerySet) -> QuerySet:
+    """Achievement-level rows underlying a scoped/filtered GiftedRecord
+    queryset — every by-direction/level/result breakdown counts achievements
+    (a student can now have several), while `records.count()` elsewhere stays
+    a count of distinct students."""
+    return GiftedRecordAchievement.objects.filter(gifted_record__in=records)
+
+
 def summary(level: str, scope_id, year: int) -> dict:
-    qs = _scope_filter(GiftedRecord.objects.filter(academic_year=year), level, scope_id)
-    total = qs.count()
+    records = _scope_filter(GiftedRecord.objects.filter(academic_year=year), level, scope_id)
+    total = records.count()
     per_direction = list(
-        qs.values("direction__name_uz", "direction__sort_order")
+        _achievements_for(records)
+        .values("direction__name_uz", "direction__sort_order")
         .annotate(count=Count("id"))
         .order_by("direction__sort_order")
     )
@@ -24,17 +33,17 @@ def summary(level: str, scope_id, year: int) -> dict:
         "level": level,
         "scope_id": scope_id,
         "total": total,
-        "by_direction": [
-            {"direction": row["direction__name_uz"], "count": row["count"]} for row in per_direction
-        ],
+        "by_direction": [{"direction": row["direction__name_uz"], "count": row["count"]} for row in per_direction],
     }
 
 
 def matrix(level: str, scope_id, year: int) -> dict:
-    qs = _scope_filter(GiftedRecord.objects.filter(academic_year=year), level, scope_id)
-    rows = qs.values(
-        "direction__name_uz", "direction__sort_order", "student__texnikum__district__region__name"
-    ).annotate(count=Count("id"))
+    records = _scope_filter(GiftedRecord.objects.filter(academic_year=year), level, scope_id)
+    rows = (
+        _achievements_for(records)
+        .values("direction__name_uz", "direction__sort_order", "gifted_record__student__texnikum__district__region__name")
+        .annotate(count=Count("id"))
+    )
 
     directions: dict[str, int] = {}
     regions: list[str] = []
@@ -42,7 +51,7 @@ def matrix(level: str, scope_id, year: int) -> dict:
 
     for row in rows:
         direction = row["direction__name_uz"]
-        region = row["student__texnikum__district__region__name"]
+        region = row["gifted_record__student__texnikum__district__region__name"]
         directions[direction] = row["direction__sort_order"]
         if region not in regions:
             regions.append(region)
@@ -55,17 +64,16 @@ def matrix(level: str, scope_id, year: int) -> dict:
         "academic_year": year,
         "regions": regions,
         "directions": ordered_directions,
-        "cells": [
-            {"direction": d, "values": [grid.get(d, {}).get(r, 0) for r in regions]}
-            for d in ordered_directions
-        ],
+        "cells": [{"direction": d, "values": [grid.get(d, {}).get(r, 0) for r in regions]} for d in ordered_directions],
     }
 
 
 def levels_report(level: str, scope_id, year: int) -> dict:
-    qs = _scope_filter(GiftedRecord.objects.filter(academic_year=year), level, scope_id)
-    rows = qs.values("level__name_uz", "level__sort_order", "result__name_uz", "result__sort_order").annotate(
-        count=Count("id")
+    records = _scope_filter(GiftedRecord.objects.filter(academic_year=year), level, scope_id)
+    rows = (
+        _achievements_for(records)
+        .values("level__name_uz", "level__sort_order", "result__name_uz", "result__sort_order")
+        .annotate(count=Count("id"))
     )
 
     level_names = {row["level__name_uz"]: row["level__sort_order"] for row in rows}
@@ -80,33 +88,37 @@ def levels_report(level: str, scope_id, year: int) -> dict:
     return {
         "academic_year": year,
         "results": ordered_results,
-        "levels": [
-            {"level": lvl, "values": [grid.get(lvl, {}).get(r, 0) for r in ordered_results]}
-            for lvl in ordered_levels
-        ],
+        "levels": [{"level": lvl, "values": [grid.get(lvl, {}).get(r, 0) for r in ordered_results]} for lvl in ordered_levels],
     }
 
 
 def dynamics(level: str, scope_id, years: list[int]) -> dict:
     per_year = []
-    student_levels_by_year: dict[int, dict[int, int]] = {}
+    # A student's BEST level that year represents them for the improved/
+    # same/declined comparison below — with multiple achievements per year
+    # now possible, "did this student's result improve" means their best one.
+    student_best_level_by_year: dict[int, dict[int, int]] = {}
 
     for year in sorted(years):
-        qs = _scope_filter(GiftedRecord.objects.filter(academic_year=year), level, scope_id)
-        total = qs.count()
-        by_level = list(qs.values("level__name_uz").annotate(count=Count("id")))
-        per_year.append({"academic_year": year, "total": total, "by_level": [
-            {"level": row["level__name_uz"], "count": row["count"]} for row in by_level
-        ]})
-        student_levels_by_year[year] = dict(
-            qs.values_list("student_id", "level__sort_order")
+        records = _scope_filter(GiftedRecord.objects.filter(academic_year=year), level, scope_id)
+        total = records.count()
+        achievements = _achievements_for(records)
+        by_level = list(achievements.values("level__name_uz").annotate(count=Count("id")))
+        per_year.append(
+            {
+                "academic_year": year,
+                "total": total,
+                "by_level": [{"level": row["level__name_uz"], "count": row["count"]} for row in by_level],
+            }
         )
+        best = achievements.values("gifted_record__student_id").annotate(best_level=Max("level__sort_order"))
+        student_best_level_by_year[year] = {row["gifted_record__student_id"]: row["best_level"] for row in best}
 
     progression = {"improved": 0, "same": 0, "declined": 0}
     sorted_years = sorted(years)
     for prev_year, next_year in zip(sorted_years, sorted_years[1:]):
-        prev_map = student_levels_by_year.get(prev_year, {})
-        next_map = student_levels_by_year.get(next_year, {})
+        prev_map = student_best_level_by_year.get(prev_year, {})
+        next_map = student_best_level_by_year.get(next_year, {})
         for student_id, prev_level in prev_map.items():
             if student_id in next_map:
                 next_level = next_map[student_id]

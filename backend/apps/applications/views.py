@@ -47,6 +47,19 @@ class MyApplicationView(APIView):
         return Response(ApplicationSerializer(application).data)
 
 
+class MyApplicationHistoryView(APIView):
+    """All of a student's anketas, not just the current open one — a student
+    can now submit more than one per year (rule 3), so an approved anketa's
+    achievements must stay visible after a new draft is started."""
+
+    permission_classes = [HasRole(User.Role.STUDENT)]
+
+    def get(self, request):
+        profile = _student_profile(request.user)
+        applications = profile.applications.exclude(status=Application.Status.DRAFT).select_related("student")
+        return Response(ApplicationSerializer(applications, many=True).data)
+
+
 class SubmitApplicationView(APIView):
     permission_classes = [HasRole(User.Role.STUDENT)]
 

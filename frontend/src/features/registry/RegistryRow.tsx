@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, Pencil, RotateCcw } from 'lucide-react'
 import { Badge, Button, Select } from '../../components/ui'
 import { ApiError } from '../../api/client'
-import { saveRegistryRow } from '../../api/registry'
+import { saveRegistryAchievement } from '../../api/registry'
 import { deleteDraft, getDraft, saveDraft } from '../../lib/offlineQueue'
 import { formatDateTime } from '../../lib/formatters'
 import { ROW_STATE_TONE } from '../../lib/status'
-import type { Direction, GiftedRecord, Level, Result } from '../../api/types'
+import type { Direction, GiftedRecord, GiftedRecordAchievement, Level, Result } from '../../api/types'
 
 interface RegistryRowProps {
   record: GiftedRecord
@@ -14,6 +14,34 @@ interface RegistryRowProps {
   levels: Level[]
   results: Result[]
   canEdit: boolean
+}
+
+/** One registry row can now hold several achievements (rule 3) — this
+ * renders one <tr> per achievement, with the student-identity columns
+ * (F.I.O/Texnikum/Kurs) row-spanned across all of them. `record` is shared
+ * state so saving one achievement (which also bumps the row's version)
+ * keeps every sibling achievement's optimistic-lock check current. */
+export function RegistryRow({ record: initialRecord, directions, levels, results, canEdit }: RegistryRowProps) {
+  const [record, setRecord] = useState(initialRecord)
+
+  return (
+    <>
+      {record.achievements.map((achievement, i) => (
+        <AchievementLine
+          key={achievement.id}
+          record={record}
+          achievement={achievement}
+          isFirst={i === 0}
+          rowSpan={record.achievements.length}
+          directions={directions}
+          levels={levels}
+          results={results}
+          canEdit={canEdit}
+          onRecordUpdate={setRecord}
+        />
+      ))}
+    </>
+  )
 }
 
 type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'conflict'
@@ -26,14 +54,36 @@ interface Draft {
   note: string
 }
 
-function draftFrom(record: GiftedRecord): Draft {
-  return { direction: record.direction, field: record.field, level: record.level, result: record.result, note: record.note }
+function draftFrom(a: GiftedRecordAchievement): Draft {
+  return { direction: a.direction, field: a.field, level: a.level, result: a.result, note: a.note }
 }
 
-export function RegistryRow({ record: initialRecord, directions, levels, results, canEdit }: RegistryRowProps) {
-  const [record, setRecord] = useState(initialRecord)
-  const [mode, setMode] = useState<'view' | 'edit'>(initialRecord.row_state === 'DRAFT' ? 'edit' : 'view')
-  const [draft, setDraft] = useState<Draft>(draftFrom(initialRecord))
+interface AchievementLineProps {
+  record: GiftedRecord
+  achievement: GiftedRecordAchievement
+  isFirst: boolean
+  rowSpan: number
+  directions: Direction[]
+  levels: Level[]
+  results: Result[]
+  canEdit: boolean
+  onRecordUpdate: (record: GiftedRecord) => void
+}
+
+function AchievementLine({
+  record,
+  achievement: initialAchievement,
+  isFirst,
+  rowSpan,
+  directions,
+  levels,
+  results,
+  canEdit,
+  onRecordUpdate,
+}: AchievementLineProps) {
+  const [achievement, setAchievement] = useState(initialAchievement)
+  const [mode, setMode] = useState<'view' | 'edit'>('view')
+  const [draft, setDraft] = useState<Draft>(draftFrom(initialAchievement))
   const [status, setStatus] = useState<SaveStatus>('idle')
   const [conflictRecord, setConflictRecord] = useState<GiftedRecord | null>(null)
   const restoredRef = useRef(false)
@@ -41,9 +91,15 @@ export function RegistryRow({ record: initialRecord, directions, levels, results
   useEffect(() => {
     if (restoredRef.current) return
     restoredRef.current = true
-    getDraft(record.id).then((saved) => {
+    getDraft(achievement.id).then((saved) => {
       if (saved) {
-        setDraft({ direction: saved.direction ?? record.direction, field: saved.field ?? record.field, level: saved.level ?? record.level, result: saved.result ?? record.result, note: saved.note ?? record.note })
+        setDraft({
+          direction: saved.direction ?? achievement.direction,
+          field: saved.field ?? achievement.field,
+          level: saved.level ?? achievement.level,
+          result: saved.result ?? achievement.result,
+          note: saved.note ?? achievement.note,
+        })
         setMode('edit')
         setStatus('dirty')
       }
@@ -57,24 +113,22 @@ export function RegistryRow({ record: initialRecord, directions, levels, results
     const next = { ...draft, ...patch }
     setDraft(next)
     setStatus('dirty')
-    saveDraft({ recordId: record.id, version: record.version, ...next, savedAt: Date.now() })
+    saveDraft({ achievementId: achievement.id, recordId: record.id, version: record.version, ...next, savedAt: Date.now() })
   }
 
   async function handleSave() {
     setStatus('saving')
     try {
-      const idempotencyKey = `${record.id}-${record.version}-${Date.now()}`
-      const saved = await saveRegistryRow(
-        record.id,
-        { version: record.version, direction: draft.direction, field: draft.field, level: draft.level, result: draft.result, note: draft.note },
-        idempotencyKey,
-      )
-      setRecord(saved)
-      setDraft(draftFrom(saved))
+      const idempotencyKey = `${achievement.id}-${record.version}-${Date.now()}`
+      const savedRecord = await saveRegistryAchievement(record.id, achievement.id, { version: record.version, ...draft }, idempotencyKey)
+      const savedAchievement = savedRecord.achievements.find((a) => a.id === achievement.id) ?? achievement
+      onRecordUpdate(savedRecord)
+      setAchievement(savedAchievement)
+      setDraft(draftFrom(savedAchievement))
       setStatus('saved')
       setMode('view')
       setConflictRecord(null)
-      await deleteDraft(record.id)
+      await deleteDraft(achievement.id)
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         const serverRecord = (err.data as { record: GiftedRecord }).record
@@ -97,23 +151,35 @@ export function RegistryRow({ record: initialRecord, directions, levels, results
 
   function acceptServerVersion() {
     if (!conflictRecord) return
-    setRecord(conflictRecord)
-    setDraft(draftFrom(conflictRecord))
+    const serverAchievement = conflictRecord.achievements.find((a) => a.id === achievement.id) ?? achievement
+    onRecordUpdate(conflictRecord)
+    setAchievement(serverAchievement)
+    setDraft(draftFrom(serverAchievement))
     setStatus('idle')
     setConflictRecord(null)
-    deleteDraft(record.id)
+    deleteDraft(achievement.id)
   }
 
   const readOnly = record.row_state === 'LOCKED' || !canEdit || mode === 'view'
 
   return (
     <tr className="border-b border-slate-100 align-top transition-colors last:border-0 hover:bg-slate-50">
-      <td className="py-3 pr-4 font-medium text-slate-800">{record.snapshot_fio}</td>
-      <td className="py-3 pr-4 text-slate-500">{record.snapshot_texnikum}</td>
-      <td className="py-3 pr-4 text-slate-500">{record.snapshot_course}</td>
+      {isFirst && (
+        <>
+          <td rowSpan={rowSpan} className="py-3 pr-4 font-medium text-slate-800">
+            {record.snapshot_fio}
+          </td>
+          <td rowSpan={rowSpan} className="py-3 pr-4 text-slate-500">
+            {record.snapshot_texnikum}
+          </td>
+          <td rowSpan={rowSpan} className="py-3 pr-4 text-slate-500">
+            {record.snapshot_course}
+          </td>
+        </>
+      )}
       <td className="min-w-[160px] py-3 pr-4">
         {readOnly ? (
-          record.direction_name
+          achievement.direction_name
         ) : (
           <Select
             options={directions.map((d) => d.name_uz)}
@@ -128,7 +194,7 @@ export function RegistryRow({ record: initialRecord, directions, levels, results
       </td>
       <td className="min-w-[160px] py-3 pr-4">
         {readOnly ? (
-          record.field_name
+          achievement.field_name
         ) : (
           <Select
             options={spheres.map((f) => f.name_uz)}
@@ -143,7 +209,7 @@ export function RegistryRow({ record: initialRecord, directions, levels, results
       </td>
       <td className="min-w-[140px] py-3 pr-4">
         {readOnly ? (
-          record.level_name
+          achievement.level_name
         ) : (
           <Select
             options={levels.map((l) => l.name_uz)}
@@ -158,7 +224,7 @@ export function RegistryRow({ record: initialRecord, directions, levels, results
       </td>
       <td className="min-w-[140px] py-3 pr-4">
         {readOnly ? (
-          record.result_name
+          achievement.result_name
         ) : (
           <Select
             options={results.map((r) => r.name_uz)}
@@ -181,7 +247,7 @@ export function RegistryRow({ record: initialRecord, directions, levels, results
             </button>
           </div>
         )}
-        {status === 'saved' && record.saved_at && (
+        {status === 'saved' && achievement && record.saved_at && (
           <div className="mt-0.5 text-xs text-slate-400">{formatDateTime(record.saved_at)}</div>
         )}
       </td>
@@ -193,11 +259,7 @@ export function RegistryRow({ record: initialRecord, directions, levels, results
                 <Pencil className="h-3.5 w-3.5" /> O'zgartirish
               </Button>
             ) : (
-              <Button
-                className="flex items-center gap-1 px-3 py-1.5 text-xs"
-                onClick={handleSave}
-                disabled={status === 'saving'}
-              >
+              <Button className="flex items-center gap-1 px-3 py-1.5 text-xs" onClick={handleSave} disabled={status === 'saving'}>
                 {status === 'saving' ? <RotateCcw className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 Saqlash
               </Button>

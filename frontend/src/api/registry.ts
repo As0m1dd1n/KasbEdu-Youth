@@ -15,8 +15,13 @@ export interface RegistrySavePayload {
   note?: string
 }
 
-export const saveRegistryRow = (id: number, data: RegistrySavePayload, idempotencyKey: string) =>
-  apiFetch<GiftedRecord>(`/registry/records/${id}/`, {
+export const saveRegistryAchievement = (
+  recordId: number,
+  achievementId: number,
+  data: RegistrySavePayload,
+  idempotencyKey: string,
+) =>
+  apiFetch<GiftedRecord>(`/registry/records/${recordId}/achievements/${achievementId}/`, {
     method: 'PATCH',
     body: JSON.stringify(data),
     idempotencyKey,

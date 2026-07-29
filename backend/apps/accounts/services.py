@@ -18,10 +18,7 @@ def record_failed_attempt(login: str, ip: str | None) -> None:
 
 def is_locked_out(login: str, ip: str | None) -> bool:
     max_attempts = settings.LOGIN_LOCKOUT_MAX_ATTEMPTS
-    return (
-        cache.get(_key("login", login), 0) >= max_attempts
-        or cache.get(_key("ip", ip or "unknown"), 0) >= max_attempts
-    )
+    return cache.get(_key("login", login), 0) >= max_attempts or cache.get(_key("ip", ip or "unknown"), 0) >= max_attempts
 
 
 def clear_lockout(login: str, ip: str | None) -> None:

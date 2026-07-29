@@ -100,4 +100,16 @@ export async function downloadFile(path: string, filename: string): Promise<void
   URL.revokeObjectURL(url)
 }
 
+/** Opens a document inline (browser's native PDF viewer) instead of forcing
+ * a download — a blob URL ignores the server's `Content-Disposition:
+ * attachment` header entirely, so no backend change is needed for this. */
+export async function viewFile(path: string): Promise<void> {
+  const blob = await apiFetch<Blob>(path)
+  const url = URL.createObjectURL(blob)
+  window.open(url, '_blank', 'noopener')
+  // The new tab needs the blob URL to stay valid — revoke well after it's
+  // had time to load, rather than immediately.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 export { API_BASE }

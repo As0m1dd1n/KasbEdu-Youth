@@ -23,7 +23,10 @@ class ImportStudentsView(APIView):
         source = XlsxStudentSource(file)
         batch, credentials = run_import(source, triggered_by=request.user)
         audit_log(
-            request.user, "import_students", "ImportBatch", batch.pk,
+            request.user,
+            "import_students",
+            "ImportBatch",
+            batch.pk,
             {"rows_total": batch.rows_total, "rows_created": batch.rows_created, "rows_failed": batch.rows_failed},
         )
         return Response(
