@@ -55,6 +55,14 @@ class DynamicsView(APIView):
         return Response(services.dynamics(level, scope_id, years))
 
 
+class DirectoryStatsView(APIView):
+    permission_classes = [HasRole(*STAFF_ROLES)]
+
+    def get(self, request):
+        level, scope_id = resolve_scope(request.user, request.query_params.get("level"), request.query_params.get("scope_id"))
+        return Response(services.directory_stats(level, scope_id))
+
+
 class ExportCreateView(APIView):
     permission_classes = [HasRole(*STAFF_ROLES)]
 

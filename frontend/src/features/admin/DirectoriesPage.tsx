@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Award, GraduationCap, Layers, Network, Plus, Power } from 'lucide-react'
+import { Award, BadgeCheck, GraduationCap, Layers, Network, Plus, Power } from 'lucide-react'
 import { Button, Card, Input, Modal, Select, StatCard, Tree, useToast, type TreeNode } from '../../components/ui'
 import {
+  adminCreateCertificate,
   adminCreateDirection,
   adminCreateField,
   adminCreateLevel,
@@ -10,20 +11,22 @@ import {
   adminListDirections,
   adminListLevels,
   adminListResults,
+  adminUpdateCertificate,
   adminUpdateDirection,
   adminUpdateField,
   adminUpdateLevel,
   adminUpdateResult,
 } from '../../api/directories'
-import type { Direction, DirectoryField, Level, Result } from '../../api/types'
+import type { Certificate, Direction, DirectoryField, Level, Result } from '../../api/types'
 
-type FormKind = 'direction' | 'field' | 'level' | 'result'
+type FormKind = 'direction' | 'field' | 'level' | 'result' | 'certificate'
 
 interface FormState {
   kind: FormKind
   id?: number
   name: string
   directionId?: number
+  fieldId?: number
   isActive: boolean
 }
 
@@ -58,6 +61,11 @@ export default function DirectoriesPage() {
       if (f.kind === 'level') {
         return f.id ? adminUpdateLevel(f.id, { name_uz: f.name, is_active: f.isActive }) : adminCreateLevel({ name_uz: f.name })
       }
+      if (f.kind === 'certificate') {
+        return f.id
+          ? adminUpdateCertificate(f.id, { name_uz: f.name, is_active: f.isActive })
+          : adminCreateCertificate(f.fieldId!, { name_uz: f.name })
+      }
       return f.id ? adminUpdateResult(f.id, { name_uz: f.name, is_active: f.isActive }) : adminCreateResult({ name_uz: f.name })
     },
     onSuccess: () => {
@@ -70,7 +78,13 @@ export default function DirectoriesPage() {
 
   const toggleActive = useMutation({
     mutationFn: async ({ kind, id, isActive }: { kind: FormKind; id: number; isActive: boolean }) => {
-      const updaters = { direction: adminUpdateDirection, field: adminUpdateField, level: adminUpdateLevel, result: adminUpdateResult }
+      const updaters = {
+        direction: adminUpdateDirection,
+        field: adminUpdateField,
+        level: adminUpdateLevel,
+        result: adminUpdateResult,
+        certificate: adminUpdateCertificate,
+      }
       return updaters[kind](id, { is_active: isActive })
     },
     onSuccess: () => invalidate(),
@@ -112,6 +126,9 @@ export default function DirectoriesPage() {
       label: field.name_uz,
       meta: (
         <>
+          <IconButton onClick={() => setForm({ kind: 'certificate', fieldId: field.id, name: '', isActive: true })} title="Sertifikat qo'shish">
+            <Plus className="h-3.5 w-3.5" />
+          </IconButton>
           <IconButton onClick={() => setForm({ kind: 'field', id: field.id, name: field.name_uz, isActive: field.is_active })} title="Tahrirlash">
             Tahrirlash
           </IconButton>
@@ -123,6 +140,27 @@ export default function DirectoriesPage() {
           </IconButton>
         </>
       ),
+      children: field.certificates.map((certificate: Certificate) => ({
+        id: `certificate-${certificate.id}`,
+        dimmed: !certificate.is_active,
+        label: certificate.name_uz,
+        meta: (
+          <>
+            <IconButton
+              onClick={() => setForm({ kind: 'certificate', id: certificate.id, name: certificate.name_uz, isActive: certificate.is_active })}
+              title="Tahrirlash"
+            >
+              Tahrirlash
+            </IconButton>
+            <IconButton
+              onClick={() => toggleActive.mutate({ kind: 'certificate', id: certificate.id, isActive: !certificate.is_active })}
+              title={certificate.is_active ? 'Faolsizlantirish' : 'Faollashtirish'}
+            >
+              <Power className="h-3.5 w-3.5" />
+            </IconButton>
+          </>
+        ),
+      })),
     })),
   }))
 
@@ -138,12 +176,21 @@ export default function DirectoriesPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Yo'nalishlar" value={directions.filter((d) => d.is_active).length} icon={<Network className="h-5 w-5" />} />
         <StatCard
           label="Sohalar"
           value={directions.reduce((sum, d) => sum + d.fields.filter((f) => f.is_active).length, 0)}
           icon={<Layers className="h-5 w-5" />}
+          tone="blue"
+        />
+        <StatCard
+          label="Sertifikatlar"
+          value={directions.reduce(
+            (sum, d) => sum + d.fields.reduce((fsum, f) => fsum + f.certificates.filter((c) => c.is_active).length, 0),
+            0,
+          )}
+          icon={<BadgeCheck className="h-5 w-5" />}
           tone="blue"
         />
         <StatCard

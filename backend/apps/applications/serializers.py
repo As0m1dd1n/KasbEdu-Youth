@@ -15,6 +15,7 @@ class AchievementSerializer(serializers.ModelSerializer):
     field_name = serializers.CharField(source="field.name_uz", read_only=True)
     level_name = serializers.CharField(source="level.name_uz", read_only=True)
     result_name = serializers.CharField(source="result.name_uz", read_only=True)
+    certificate_name = serializers.CharField(source="certificate.name_uz", read_only=True, default="")
 
     class Meta:
         model = Achievement
@@ -28,6 +29,8 @@ class AchievementSerializer(serializers.ModelSerializer):
             "level_name",
             "result",
             "result_name",
+            "certificate",
+            "certificate_name",
             "title",
             "event_year",
             "is_primary",
@@ -42,8 +45,11 @@ class AchievementSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         direction = attrs.get("direction") or getattr(self.instance, "direction", None)
         field = attrs.get("field") or getattr(self.instance, "field", None)
+        certificate = attrs.get("certificate") or getattr(self.instance, "certificate", None)
         if direction and field and field.direction_id != direction.id:
             raise serializers.ValidationError({"field": "Soha tanlangan yo'nalishga tegishli emas."})
+        if certificate and field and certificate.field_id != field.id:
+            raise serializers.ValidationError({"certificate": "Sertifikat tanlangan sohaga tegishli emas."})
         return attrs
 
 

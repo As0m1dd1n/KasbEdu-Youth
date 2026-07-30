@@ -121,6 +121,10 @@ Shared shape: `code` (slug, stable), `name_uz`, `name_ru`, `sort_order`, `is_act
 
 - **Direction** (yo'nalish) — 11 seeded, see §8.
 - **Field** (soha) — FK direction. Cascading select in the UI.
+- **Certificate** (sertifikat) — FK field, optional 3rd tier. Not every soha has one:
+  only sohalar with a real named exam, rank or qualification tier get certificates
+  (e.g. Ingliz tili → IELTS/TOEFL/CEFR bands; Boks → sport toifalari). Cascading
+  select: direction → field → certificate. See §8.
 - **Level** (daraja) — 8 seeded.
 - **Result** (natija) — 5 seeded.
 
@@ -145,9 +149,11 @@ DRAFT ──submit──> SUBMITTED ──take──> IN_REVIEW ──approve─
 **Achievement** (a student may have many — this is the fix for the doc's "izoh: qo'shimcha
 yutuqlar" column, which is a spreadsheet workaround for a one-to-many relationship)
 `application` FK, `direction` FK, `field` FK, `level` FK, `result` FK,
+`certificate` FK (nullable — only set when the field has one),
 `title` (name of the competition), `event_year`, `is_primary`, `note`.
 
-Validation: `field.direction_id == direction_id`. Exactly one `is_primary` per application.
+Validation: `field.direction_id == direction_id` and, when set,
+`certificate.field_id == field_id`. Exactly one `is_primary` per application.
 
 **AchievementDocument**
 `achievement` FK, `file`, `original_name`, `size_bytes`, `sha256`, `uploaded_at`.
@@ -250,7 +256,7 @@ DELETE /me/application/achievements/{id}/
 POST   /me/application/achievements/{id}/documents/
 DELETE /documents/{id}/
 
-GET    /directories/directions/         ?include_fields=true
+GET    /directories/directions/         ?include_fields=true (fields include nested certificates)
 GET    /directories/levels/
 GET    /directories/results/
 GET    /geo/regions/  /geo/districts/  /geo/mahallas/  /texnikums/
@@ -274,6 +280,8 @@ GET    /reports/dynamics/
 POST   /reports/export/                 → async job → XLSX
 
 POST   /admin/directories/directions/   SUPERADMIN
+POST   /admin/directories/fields/       SUPERADMIN
+POST   /admin/directories/certificates/ SUPERADMIN
 POST   /admin/import/students/          upload or trigger sync
 GET    /admin/import/batches/
 GET    /admin/audit/
@@ -342,6 +350,30 @@ IT direction — confirm)*
 
 **Jurnalistika va multimedia** — Foydali internet kontent yaratuvchilari · Yosh animator ·
 Illustratorlar
+
+### Sertifikatlar
+
+> **Added beyond the concept doc**, per an explicit ask to make the yo'nalish tree
+> as deep as real credentials allow (e.g. Fan-ta'lim → Ingliz tili →
+> IELTS/CEFR/TOEFL). Full list lives in
+> `backend/apps/directories/migrations/0004_seed_certificates.py` — not
+> reproduced here since it's ~315 rows. Only sohalar with a genuine, real-world
+> named credential get this tier; the rest stay leaves graded by Level/Result
+> alone, same as before.
+>
+> - **Fan-ta'lim** — "Xorijiy tillar" is deactivated and replaced by one Field
+>   per language (Ingliz, Rus, Nemis, Fransuz, Xitoy, Arab, Turk, Koreys, Yapon,
+>   Ispan tili), each carrying its real exam bands (IELTS/TOEFL/Cambridge English,
+>   TRKI, Goethe-Zertifikat/TestDaF, DELF/DALF, HSK, TÖMER, TOPIK, JLPT, DELE).
+> - **Ay-ti va innovatsiya** — industry certifications per existing soha
+>   (CompTIA, Cisco CCNA, AWS/Azure/GCP, Oracle Java, Meta, Python Institute).
+> - **Sport** — the same real Uzbek/ex-Soviet sport-rank ladder (III/II/I toifa →
+>   sport ustaligiga nomzod → sport ustasi → xalqaro toifadagi sport ustasi)
+>   applied to every sport soha.
+> - **Kasbiy tanlovlar** — malaka toifalari (2- through 6-toifali mutaxassis)
+>   applied to every trade soha.
+> - **Dizayn va arxitektura** — Adobe/Autodesk certifications on the two
+>   design-tool sohalar.
 
 ### Darajalar
 

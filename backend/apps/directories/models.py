@@ -41,6 +41,22 @@ class Field(DirectoryEntry):
         ]
 
 
+class Certificate(DirectoryEntry):
+    """Sertifikat/unvon — belongs to exactly one Field. Optional 3rd tier
+    under yo'nalish -> soha, for sohalar that have real named exams, ranks
+    or qualification tiers (e.g. Ingliz tili -> IELTS, Boks -> Sport ustasi).
+    Not every Field has certificates — plenty of sohalar are graded purely
+    by Level/Result and have no separate named credential.
+    """
+
+    field = models.ForeignKey(Field, on_delete=models.PROTECT, related_name="certificates")
+
+    class Meta(DirectoryEntry.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["field", "code"], name="certificate_field_code_unique"),
+        ]
+
+
 class Level(DirectoryEntry):
     """Daraja."""
 

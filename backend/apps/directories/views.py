@@ -6,8 +6,9 @@ from rest_framework.permissions import AllowAny
 from apps.accounts.models import User
 from apps.accounts.permissions import HasRole
 from apps.audit.services import log as audit_log
-from apps.directories.models import Direction, Field, Level, Result
+from apps.directories.models import Certificate, Direction, Field, Level, Result
 from apps.directories.serializers import (
+    CertificateWriteSerializer,
     DirectionSerializer,
     DirectionWriteSerializer,
     FieldWriteSerializer,
@@ -32,7 +33,7 @@ class DirectionListView(ListAPIView):
     authentication_classes = []
 
     def get_queryset(self):
-        return Direction.objects.filter(is_active=True).prefetch_related("fields")
+        return Direction.objects.filter(is_active=True).prefetch_related("fields__certificates")
 
 
 class LevelListView(ListAPIView):
@@ -72,7 +73,7 @@ class AuditedModelViewSet(viewsets.ModelViewSet):
 
 
 class AdminDirectionViewSet(AuditedModelViewSet):
-    queryset = Direction.objects.all().prefetch_related("fields")
+    queryset = Direction.objects.all().prefetch_related("fields__certificates")
     object_type = "Direction"
 
     def get_serializer_class(self):
@@ -93,6 +94,19 @@ class AdminFieldViewSet(AuditedModelViewSet):
         direction_id = self.request.query_params.get("direction")
         if direction_id:
             qs = qs.filter(direction_id=direction_id)
+        return qs
+
+
+class AdminCertificateViewSet(AuditedModelViewSet):
+    queryset = Certificate.objects.all()
+    serializer_class = CertificateWriteSerializer
+    object_type = "Certificate"
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        field_id = self.request.query_params.get("field")
+        if field_id:
+            qs = qs.filter(field_id=field_id)
         return qs
 
 

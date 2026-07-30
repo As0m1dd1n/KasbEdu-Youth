@@ -1,5 +1,6 @@
 from django.db.models import Count, Max, QuerySet
 
+from apps.geo.models import Region
 from apps.registry.models import GiftedRecord, GiftedRecordAchievement
 
 
@@ -89,6 +90,80 @@ def levels_report(level: str, scope_id, year: int) -> dict:
         "academic_year": year,
         "results": ordered_results,
         "levels": [{"level": lvl, "values": [grid.get(lvl, {}).get(r, 0) for r in ordered_results]} for lvl in ordered_levels],
+    }
+
+
+def directory_stats(level: str, scope_id) -> dict:
+    """Cumulative (all academic years) breakdown by region x
+    direction/field/certificate/level/result, for the map/filter view under
+    Hisobotlar. Not year-scoped like the other report functions — "how many
+    students have IELTS" reads as a standing total, not a per-year snapshot.
+    Region key is `soato_code` (stable, matches the SVG map data), never the
+    editable region name.
+    """
+    records = _scope_filter(GiftedRecord.objects.all(), level, scope_id)
+    total_students = records.values("student_id").distinct().count()
+
+    rows = _achievements_for(records).select_related(
+        "direction", "field", "certificate", "level", "result", "gifted_record__student__texnikum__district__region"
+    )
+
+    directions: dict[str, dict] = {}
+    fields: dict[str, dict] = {}
+    certificates: dict[str, dict] = {}
+    levels: dict[str, dict] = {}
+    results: dict[str, dict] = {}
+    achievements: list[dict] = []
+
+    for row in rows:
+        region = row.gifted_record.student.texnikum.district.region
+        directions[str(row.direction_id)] = {"code": str(row.direction_id), "name": row.direction.name_uz}
+        fields[str(row.field_id)] = {
+            "code": str(row.field_id),
+            "name": row.field.name_uz,
+            "direction": str(row.direction_id),
+        }
+        if row.certificate_id:
+            certificates[str(row.certificate_id)] = {
+                "code": str(row.certificate_id),
+                "name": row.certificate.name_uz,
+                "field": str(row.field_id),
+            }
+        levels[str(row.level_id)] = {"code": str(row.level_id), "name": row.level.name_uz}
+        results[str(row.result_id)] = {"code": str(row.result_id), "name": row.result.name_uz}
+        achievements.append(
+            {
+                "region": region.soato_code,
+                "direction": str(row.direction_id),
+                "field": str(row.field_id),
+                "certificate": str(row.certificate_id) if row.certificate_id else None,
+                "level": str(row.level_id),
+                "result": str(row.result_id),
+            }
+        )
+
+    # Every region renders on the map even with zero matches in this scope —
+    # left-join from Region, not from the (possibly scope-narrowed) records.
+    region_counts = {
+        r["student__texnikum__district__region__soato_code"]: r["count"]
+        for r in records.values("student__texnikum__district__region__soato_code").annotate(
+            count=Count("student_id", distinct=True)
+        )
+    }
+    regions = [
+        {"soato": r.soato_code, "name": r.name, "students": region_counts.get(r.soato_code, 0)}
+        for r in Region.objects.filter(is_active=True)
+    ]
+
+    return {
+        "total_students": total_students,
+        "regions": regions,
+        "directions": list(directions.values()),
+        "fields": list(fields.values()),
+        "certificates": list(certificates.values()),
+        "levels": list(levels.values()),
+        "results": list(results.values()),
+        "achievements": achievements,
     }
 
 

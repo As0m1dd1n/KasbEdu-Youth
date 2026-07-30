@@ -54,6 +54,16 @@ export interface Texnikum {
   district: number
 }
 
+export interface Certificate {
+  id: number
+  code: string
+  name_uz: string
+  name_ru: string
+  sort_order: number
+  is_active: boolean
+  field: number
+}
+
 export interface DirectoryField {
   id: number
   code: string
@@ -62,6 +72,7 @@ export interface DirectoryField {
   sort_order: number
   is_active: boolean
   direction: number
+  certificates: Certificate[]
 }
 
 export interface Direction {
@@ -109,6 +120,8 @@ export interface Achievement {
   level_name: string
   result: number
   result_name: string
+  certificate: number | null
+  certificate_name: string
   title: string
   event_year: number | null
   is_primary: boolean
@@ -224,4 +237,43 @@ export interface ReportLevels {
 export interface ReportDynamics {
   years: { academic_year: number; total: number; by_level: { level: string; count: number }[] }[]
   progression: { improved: number; same: number; declined: number }
+}
+
+export interface DirectoryStatsRegion {
+  soato: string
+  name: string
+  students: number
+}
+
+export interface DirectoryStatsNode {
+  code: string
+  name: string
+}
+
+export interface DirectoryStatsField extends DirectoryStatsNode {
+  direction: string
+}
+
+export interface DirectoryStatsCertificate extends DirectoryStatsNode {
+  field: string
+}
+
+export interface DirectoryStatsAchievement {
+  region: string
+  direction: string
+  field: string
+  certificate: string | null
+  level: string
+  result: string
+}
+
+export interface DirectoryStats {
+  total_students: number
+  regions: DirectoryStatsRegion[]
+  directions: DirectoryStatsNode[]
+  fields: DirectoryStatsField[]
+  certificates: DirectoryStatsCertificate[]
+  levels: DirectoryStatsNode[]
+  results: DirectoryStatsNode[]
+  achievements: DirectoryStatsAchievement[]
 }

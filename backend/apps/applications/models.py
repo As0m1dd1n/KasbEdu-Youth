@@ -47,6 +47,9 @@ class Achievement(models.Model):
     field = models.ForeignKey("directories.Field", on_delete=models.PROTECT, related_name="achievements")
     level = models.ForeignKey("directories.Level", on_delete=models.PROTECT, related_name="achievements")
     result = models.ForeignKey("directories.Result", on_delete=models.PROTECT, related_name="achievements")
+    certificate = models.ForeignKey(
+        "directories.Certificate", null=True, blank=True, on_delete=models.PROTECT, related_name="achievements"
+    )
 
     title = models.CharField(max_length=255, blank=True)
     event_year = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -78,6 +81,8 @@ class Achievement(models.Model):
 
         if self.field_id and self.direction_id and self.field.direction_id != self.direction_id:
             raise ValidationError("Soha tanlangan yo'nalishga tegishli emas.")
+        if self.certificate_id and self.field_id and self.certificate.field_id != self.field_id:
+            raise ValidationError("Sertifikat tanlangan sohaga tegishli emas.")
 
 
 def achievement_document_path(instance: "AchievementDocument", filename: str) -> str:

@@ -17,6 +17,7 @@ import { Award, ChevronLeft, ChevronRight, Download, TrendingUp, Users } from 'l
 import { Button, Card, PageSpinner, StatCard, useToast } from '../../components/ui'
 import { downloadFile } from '../../api/client'
 import { createExport, exportDownloadUrl, getDynamics, getExportStatus, getLevels as getLevelsReport, getMatrix, getSummary } from '../../api/reports'
+import { DirectoryMapSection } from './DirectoryMapSection'
 
 const COLORS = ['#1F3864', '#2E74B5', '#5B9BD5', '#8FAADC', '#B4C7E7', '#2E7D32', '#F9A825']
 
@@ -231,6 +232,8 @@ export default function ReportsPage() {
               </div>
             )}
           </Card>
+
+          <DirectoryMapSection />
         </>
       )}
     </div>

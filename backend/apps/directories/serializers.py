@@ -1,12 +1,32 @@
 from rest_framework import serializers
 
-from apps.directories.models import Direction, Field, Level, Result
+from apps.directories.models import Certificate, Direction, Field, Level, Result
+
+
+class CertificateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Certificate
+        fields = ["id", "code", "name_uz", "name_ru", "sort_order", "is_active", "field"]
+        read_only_fields = ["code"]
+
+
+class CertificateWriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Certificate
+        fields = ["id", "code", "name_uz", "name_ru", "sort_order", "is_active", "field"]
+        read_only_fields = ["code"]
+
+    def create(self, validated_data):
+        validated_data["code"] = slugify_unique(Certificate, validated_data["name_uz"])
+        return super().create(validated_data)
 
 
 class FieldSerializer(serializers.ModelSerializer):
+    certificates = CertificateSerializer(many=True, read_only=True)
+
     class Meta:
         model = Field
-        fields = ["id", "code", "name_uz", "name_ru", "sort_order", "is_active", "direction"]
+        fields = ["id", "code", "name_uz", "name_ru", "sort_order", "is_active", "direction", "certificates"]
         read_only_fields = ["code"]
 
 

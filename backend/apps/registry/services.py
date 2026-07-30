@@ -53,6 +53,7 @@ def create_gifted_record(application, actor) -> GiftedRecord:
             field=achievement.field,
             level=achievement.level,
             result=achievement.result,
+            certificate=achievement.certificate,
             note=achievement.note,
             is_primary=achievement.is_primary,
         )

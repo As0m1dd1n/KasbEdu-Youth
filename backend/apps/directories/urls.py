@@ -6,6 +6,7 @@ from apps.directories import views
 router = DefaultRouter()
 router.register("admin/directories/directions", views.AdminDirectionViewSet, basename="admin-direction")
 router.register("admin/directories/fields", views.AdminFieldViewSet, basename="admin-field")
+router.register("admin/directories/certificates", views.AdminCertificateViewSet, basename="admin-certificate")
 router.register("admin/directories/levels", views.AdminLevelViewSet, basename="admin-level")
 router.register("admin/directories/results", views.AdminResultViewSet, basename="admin-result")
 

@@ -64,6 +64,9 @@ class GiftedRecordAchievement(models.Model):
     field = models.ForeignKey("directories.Field", on_delete=models.PROTECT, related_name="gifted_record_achievements")
     level = models.ForeignKey("directories.Level", on_delete=models.PROTECT, related_name="gifted_record_achievements")
     result = models.ForeignKey("directories.Result", on_delete=models.PROTECT, related_name="gifted_record_achievements")
+    certificate = models.ForeignKey(
+        "directories.Certificate", null=True, blank=True, on_delete=models.PROTECT, related_name="gifted_record_achievements"
+    )
     note = models.TextField(blank=True)
     is_primary = models.BooleanField(default=False)
 

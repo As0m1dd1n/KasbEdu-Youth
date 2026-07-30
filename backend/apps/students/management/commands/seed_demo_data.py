@@ -1,4 +1,6 @@
 import random
+from collections import deque
+from dataclasses import dataclass
 
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -17,19 +19,41 @@ from apps.students.models import StudentProfile
 STUDENT_PASSWORD = "Talaba#2026"  # noqa: S105 — shared dev-only demo password, printed to the operator running this command
 OPERATOR_PASSWORD = "Operator#2026"  # noqa: S105
 
-STUDENTS_PER_TEXNIKUM = 10
 DEMO_EXTERNAL_ID_PREFIX = "STU-DEMO-"
 DEMO_OPERATOR_LOGIN_PREFIX = "operator-demo-"
 
-# One texnikum per region, so the region/texnikum breakdowns in the
-# dashboard actually have something to compare.
+# Total students to generate, spread as evenly as possible across every
+# texnikum in TEXNIKUM_CODES below (one per region — see _students_per_texnikum).
+TOTAL_STUDENTS = 750
+
+# One texnikum per region (all 14), so the region breakdowns in the
+# dashboard/infographics have real, comparable numbers everywhere —
+# not just the 5 regions the original pilot seed covered.
 TEXNIKUM_CODES = [
-    "TX-1700000-22",  # IT texnikumi — Toshkent shahri
+    "TX-1700000-01",  # Toshkent shahri
+    "TX-1600000-01",  # Toshkent viloyati
     "TX-3000000-01",  # Andijon
     "TX-3300000-01",  # Farg'ona
+    "TX-3500000-01",  # Namangan
+    "TX-2200000-01",  # Sirdaryo
+    "TX-2500000-01",  # Jizzax
     "TX-3600000-01",  # Samarqand
     "TX-0600000-01",  # Buxoro
+    "TX-1200000-01",  # Navoiy
+    "TX-1000000-01",  # Qashqadaryo
+    "TX-2600000-01",  # Surxondaryo
+    "TX-1400000-01",  # Xorazm
+    "TX-9100000-01",  # Qoraqalpog'iston Respublikasi
 ]
+
+
+def _students_per_texnikum(count: int) -> list[int]:
+    """Split TOTAL_STUDENTS as evenly as possible across `count` texnikums —
+    e.g. 750 over 14 regions is 8 regions of 54 and 6 of 53, never a fixed
+    per-region constant that would make the total drift from what was asked."""
+    base, remainder = divmod(TOTAL_STUDENTS, count)
+    return [base + 1 if i < remainder else base for i in range(count)]
+
 
 MALE_FIRST_NAMES = [
     "Alisher",
@@ -160,6 +184,18 @@ def _weighted_choice(rng: random.Random, weights: dict[str, int]):
     return rng.choices(codes, weights=weight_values, k=1)[0]
 
 
+@dataclass
+class DirectoryPools:
+    """Bundles the directory lookups every achievement draw needs, so call
+    sites don't have to thread five separate parameters through."""
+
+    directions: list
+    fields_by_direction: dict
+    certs_by_field: dict
+    levels: list
+    results: list
+
+
 class Command(BaseCommand):
     help = (
         "Seed the dev database with demo students, texnikum operators, and a realistic "
@@ -194,16 +230,45 @@ class Command(BaseCommand):
         )
         fields_by_direction = {d.pk: list(d.fields.filter(is_active=True)) for d in directions}
         directions = [d for d in directions if fields_by_direction[d.pk]]
+        certs_by_field = {
+            field.pk: list(field.certificates.filter(is_active=True))
+            for fields in fields_by_direction.values()
+            for field in fields
+        }
         levels = list(Level.objects.filter(is_active=True).exclude(code="test-daraja"))
         results = list(Result.objects.filter(is_active=True).exclude(code="test-natija"))
         if not (directions and levels and results):
             raise CommandError("Directory data (directions/levels/results) is missing — run migrations first.")
+        pools = DirectoryPools(directions, fields_by_direction, certs_by_field, levels, results)
+
+        # Every direction, field and certificate must be hit by at least one
+        # achievement (spec ask: "for every yo'nalish, sphere and
+        # certificate there should be at least 1 student"). Build the full
+        # coverage list up front, shuffle it, and drain it first — students
+        # get far more achievement slots than there are directory leaves
+        # (~1500+ slots vs ~340 leaves), so it always empties well before
+        # generation ends and the rest fills in randomly as before.
+        coverage_queue: deque = deque()
+        for direction in directions:
+            for field in fields_by_direction[direction.pk]:
+                certs = certs_by_field[field.pk]
+                if certs:
+                    coverage_queue.extend((direction, field, cert) for cert in certs)
+                else:
+                    coverage_queue.append((direction, field, None))
+        coverage_list = list(coverage_queue)
+        rng.shuffle(coverage_list)
+        coverage_queue = deque(coverage_list)
 
         with transaction.atomic():
             operators = self._create_operators(texnikums)
             students = self._create_students(texnikums, rng)
-            self._create_applications(students, operators, directions, fields_by_direction, levels, results, rng)
+            self._create_applications(students, operators, pools, rng, coverage_queue)
 
+        if coverage_queue:
+            self.stdout.write(
+                self.style.WARNING(f"{len(coverage_queue)} directory leaves were never assigned — increase TOTAL_STUDENTS.")
+            )
         self._report(operators, students)
 
     def _reset(self):
@@ -233,8 +298,8 @@ class Command(BaseCommand):
     def _create_students(self, texnikums: list[Texnikum], rng: random.Random) -> list[StudentProfile]:
         students = []
         counter = 1
-        for texnikum in texnikums:
-            for _ in range(STUDENTS_PER_TEXNIKUM):
+        for texnikum, count in zip(texnikums, _students_per_texnikum(len(texnikums)), strict=True):
+            for _ in range(count):
                 gender = rng.choice([StudentProfile.Gender.MALE, StudentProfile.Gender.FEMALE])
                 if gender == StudentProfile.Gender.MALE:
                     first_name = rng.choice(MALE_FIRST_NAMES)
@@ -280,13 +345,21 @@ class Command(BaseCommand):
                 counter += 1
         return students
 
-    def _add_achievement(self, application, directions, fields_by_direction, levels, results, rng, index):
-        direction = rng.choice(directions)
-        field = rng.choice(fields_by_direction[direction.pk])
+    def _add_achievement(self, application, pools: DirectoryPools, rng, index, coverage_queue):
+        was_coverage = bool(coverage_queue)
+        if coverage_queue:
+            direction, field, certificate = coverage_queue.popleft()
+        else:
+            direction = rng.choice(pools.directions)
+            field = rng.choice(pools.fields_by_direction[direction.pk])
+            certs = pools.certs_by_field.get(field.pk) or []
+            # Fields with named certificates aren't always claimed via one —
+            # some achievements are just "won at this level", no certificate.
+            certificate = rng.choice(certs) if certs and rng.random() < 0.6 else None
         level_code = _weighted_choice(rng, LEVEL_WEIGHTS)
         result_code = _weighted_choice(rng, RESULT_WEIGHTS)
-        level = next(level for level in levels if level.code == level_code)
-        result = next(result for result in results if result.code == result_code)
+        level = next(level for level in pools.levels if level.code == level_code)
+        result = next(result for result in pools.results if result.code == result_code)
 
         achievement = Achievement.objects.create(
             application=application,
@@ -294,6 +367,7 @@ class Command(BaseCommand):
             field=field,
             level=level,
             result=result,
+            certificate=certificate,
             is_primary=index == 0,
         )
         file = SimpleUploadedFile(f"proof-{application.pk}-{index}.pdf", PDF_BYTES, content_type="application/pdf")
@@ -301,7 +375,7 @@ class Command(BaseCommand):
         AchievementDocument.objects.create(
             achievement=achievement, file=file, original_name=file.name, size_bytes=size, sha256=sha256
         )
-        return achievement
+        return achievement, was_coverage
 
     def _advance(self, application: Application, target_status: str, operator: User, rng: random.Random):
         if target_status == "DRAFT":
@@ -319,21 +393,32 @@ class Command(BaseCommand):
         elif target_status == "RETURNED":
             application_services.return_application(application, operator, comment="Hujjat sifati past, qayta yuklang.")
 
-    def _create_applications(self, students, operators, directions, fields_by_direction, levels, results, rng: random.Random):
+    def _create_applications(self, students, operators, pools: DirectoryPools, rng: random.Random, coverage_queue):
         current_year = application_services.CURRENT_ACADEMIC_YEAR
         for student in students:
             operator = operators[student.texnikum_id]
 
             if rng.random() < 0.8:
                 past = Application.objects.create(student=student, academic_year=current_year - 1)
+                past_has_coverage = False
                 for i in range(rng.choices([1, 2, 3], weights=[50, 35, 15], k=1)[0]):
-                    self._add_achievement(past, directions, fields_by_direction, levels, results, rng, i)
-                self._advance(past, _weighted_choice(rng, STATUS_WEIGHTS_PAST_YEAR), operator, rng)
+                    _, was_coverage = self._add_achievement(past, pools, rng, i, coverage_queue)
+                    past_has_coverage = past_has_coverage or was_coverage
+                # A coverage-drawn achievement must reach the registry, so its
+                # application is force-approved rather than left to the random
+                # status weights — otherwise a directory leaf could be covered
+                # in Achievement but still missing from GiftedRecordAchievement,
+                # which is what the reports/infographics actually read from.
+                past_status = "APPROVED" if past_has_coverage else _weighted_choice(rng, STATUS_WEIGHTS_PAST_YEAR)
+                self._advance(past, past_status, operator, rng)
 
             current = Application.objects.create(student=student, academic_year=current_year)
+            current_has_coverage = False
             for i in range(rng.choices([1, 2, 3], weights=[50, 35, 15], k=1)[0]):
-                self._add_achievement(current, directions, fields_by_direction, levels, results, rng, i)
-            self._advance(current, _weighted_choice(rng, STATUS_WEIGHTS_CURRENT_YEAR), operator, rng)
+                _, was_coverage = self._add_achievement(current, pools, rng, i, coverage_queue)
+                current_has_coverage = current_has_coverage or was_coverage
+            current_status = "APPROVED" if current_has_coverage else _weighted_choice(rng, STATUS_WEIGHTS_CURRENT_YEAR)
+            self._advance(current, current_status, operator, rng)
 
     def _report(self, operators: dict[int, User], students: list[StudentProfile]):
         self.stdout.write(self.style.SUCCESS(f"Created {len(operators)} operators and {len(students)} students."))

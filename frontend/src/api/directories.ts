@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { Direction, DirectoryField, Level, Result } from './types'
+import type { Certificate, Direction, DirectoryField, Level, Result } from './types'
 
 export const getDirections = () => apiFetch<Direction[]>('/directories/directions/')
 export const getLevels = () => apiFetch<Level[]>('/directories/levels/')
@@ -28,6 +28,13 @@ export const adminUpdateField = (id: number, data: Partial<DirectoryEntryInput>)
   apiFetch<DirectoryField>(`/admin/directories/fields/${id}/`, { method: 'PATCH', body: JSON.stringify(data) })
 export const adminDeleteField = (id: number) =>
   apiFetch<void>(`/admin/directories/fields/${id}/`, { method: 'DELETE' })
+
+export const adminCreateCertificate = (field: number, data: DirectoryEntryInput) =>
+  apiFetch<Certificate>('/admin/directories/certificates/', { method: 'POST', body: JSON.stringify({ ...data, field }) })
+export const adminUpdateCertificate = (id: number, data: Partial<DirectoryEntryInput>) =>
+  apiFetch<Certificate>(`/admin/directories/certificates/${id}/`, { method: 'PATCH', body: JSON.stringify(data) })
+export const adminDeleteCertificate = (id: number) =>
+  apiFetch<void>(`/admin/directories/certificates/${id}/`, { method: 'DELETE' })
 
 export const adminListLevels = () => apiFetch<Level[]>('/admin/directories/levels/')
 export const adminCreateLevel = (data: DirectoryEntryInput) =>
