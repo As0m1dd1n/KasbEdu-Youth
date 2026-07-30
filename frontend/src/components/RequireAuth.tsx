@@ -1,54 +1,39 @@
-import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router-dom";
-
-import { useAuth, type Role } from "../features/auth/AuthContext";
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useAuth } from '../features/auth/AuthContext'
+import type { Role } from '../api/types'
 
 interface RequireAuthProps {
-  children: ReactNode;
-  allowedRoles?: Role[];
-  allowPasswordChangePending?: boolean;
+  allowedRoles?: Role[]
+  allowPasswordChangePending?: boolean
 }
 
-export function RequireAuth({
-  children,
-  allowedRoles,
-  allowPasswordChangePending = false,
-}: RequireAuthProps) {
-  const { status, user } = useAuth();
-  const { t } = useTranslation();
+function homeFor(role: Role) {
+  return role === 'STUDENT' ? '/cabinet' : '/staff'
+}
 
-  if (status === "loading") {
+export function RequireAuth({ allowedRoles, allowPasswordChangePending = false }: RequireAuthProps) {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+
+  if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-slate-500">
-        {t("common.loading")}
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-navy border-t-transparent" />
       </div>
-    );
+    )
   }
 
-  if (status === "anonymous" || !user) {
-    return <Navigate to="/login" replace />;
+  if (!user) {
+    return <Navigate to="/auth" replace state={{ from: location }} />
   }
 
   if (user.must_change_password && !allowPasswordChangePending) {
-    return <Navigate to="/change-password" replace />;
-  }
-
-  if (!user.must_change_password && allowPasswordChangePending) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/auth" replace />
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={homeFor(user.role)} replace />
   }
 
-  return <>{children}</>;
-}
-
-export function PublicOnlyRoute({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
-  if (status === "authenticated") {
-    return <Navigate to="/" replace />;
-  }
-  return <>{children}</>;
+  return <Outlet />
 }

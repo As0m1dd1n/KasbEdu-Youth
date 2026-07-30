@@ -1,113 +1,78 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-
-import { apiFetch, setAccessToken } from "../../api/client";
-
-export type Role =
-  | "STUDENT"
-  | "TEXNIKUM_OPERATOR"
-  | "TEXNIKUM_ADMIN"
-  | "REGION_VIEWER"
-  | "AGENCY_ADMIN"
-  | "SUPERADMIN";
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import * as authApi from '../../api/auth'
+import { setAccessToken, setUnauthorizedHandler } from '../../api/client'
+import { getMe } from '../../api/me'
+import type { Me, Role } from '../../api/types'
 
 export const STAFF_ROLES: Role[] = [
-  "TEXNIKUM_OPERATOR",
-  "TEXNIKUM_ADMIN",
-  "REGION_VIEWER",
-  "AGENCY_ADMIN",
-  "SUPERADMIN",
-];
-
-export interface Me {
-  id: number;
-  login: string;
-  role: Role;
-  texnikum: number | null;
-  region: number | null;
-  must_change_password: boolean;
-}
-
-type AuthStatus = "loading" | "authenticated" | "anonymous";
+  'TEXNIKUM_OPERATOR',
+  'TEXNIKUM_ADMIN',
+  'REGION_VIEWER',
+  'AGENCY_ADMIN',
+  'SUPERADMIN',
+]
 
 interface AuthContextValue {
-  user: Me | null;
-  status: AuthStatus;
-  login: (login: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshMe: () => Promise<void>;
+  user: Me | null
+  loading: boolean
+  login: (login: string, password: string) => Promise<{ mustChangePassword: boolean; me: Me }>
+  logout: () => Promise<void>
+  refetchMe: () => Promise<Me>
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Me | null>(null);
-  const [status, setStatus] = useState<AuthStatus>("loading");
+  const [user, setUser] = useState<Me | null>(null)
+  const [loading, setLoading] = useState(true)
 
-  const loadMe = useCallback(async () => {
-    const me = await apiFetch<Me>("/me/");
-    setUser(me);
-    setStatus("authenticated");
-  }, []);
+  async function refetchMe() {
+    const me = await getMe()
+    setUser(me)
+    return me
+  }
 
   useEffect(() => {
-    (async () => {
+    setUnauthorizedHandler(() => {
+      setAccessToken(null)
+      setUser(null)
+    })
+    ;(async () => {
       try {
-        const response = await apiFetch<{ access: string }>("/auth/refresh/", {
-          method: "POST",
-          skipAuthRetry: true,
-        });
-        setAccessToken(response.access);
-        await loadMe();
+        await authApi.refresh().then((r) => setAccessToken(r.access))
+        await refetchMe()
       } catch {
-        setAccessToken(null);
-        setUser(null);
-        setStatus("anonymous");
+        setAccessToken(null)
+        setUser(null)
+      } finally {
+        setLoading(false)
       }
-    })();
-  }, [loadMe]);
+    })()
+  }, [])
 
-  const login = useCallback(async (loginValue: string, password: string) => {
-    const response = await apiFetch<{ access: string; user: Me }>("/auth/login/", {
-      method: "POST",
-      skipAuthRetry: true,
-      body: JSON.stringify({ login: loginValue, password }),
-    });
-    setAccessToken(response.access);
-    setUser(response.user);
-    setStatus("authenticated");
-  }, []);
+  async function login(loginId: string, password: string) {
+    const res = await authApi.login(loginId, password)
+    setAccessToken(res.access)
+    const me = await refetchMe()
+    return { mustChangePassword: res.must_change_password, me }
+  }
 
-  const logout = useCallback(async () => {
+  async function logout() {
     try {
-      await apiFetch("/auth/logout/", { method: "POST", skipAuthRetry: true });
-    } catch {
-      // Best-effort: even if the server call fails, drop local auth state.
+      await authApi.logout()
+    } finally {
+      setAccessToken(null)
+      setUser(null)
     }
-    setAccessToken(null);
-    setUser(null);
-    setStatus("anonymous");
-  }, []);
+  }
 
-  const value = useMemo(
-    () => ({ user, status, login, logout, refreshMe: loadMe }),
-    [user, status, login, logout, loadMe],
-  );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, loading, login, logout, refetchMe }}>{children}</AuthContext.Provider>
+  )
 }
 
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used within AuthProvider");
-  }
-  return ctx;
+export function useAuth() {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
+  return ctx
 }

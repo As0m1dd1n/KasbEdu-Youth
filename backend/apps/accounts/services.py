@@ -1,32 +1,31 @@
+import random
+import string
+
+from django.conf import settings
 from django.core.cache import cache
 
-LOCKOUT_THRESHOLD = 5
-LOCKOUT_WINDOW_SECONDS = 15 * 60
+
+def _key(kind: str, value: str) -> str:
+    return f"login_lockout:{kind}:{value}"
 
 
-def _login_key(login: str) -> str:
-    return f"login_attempts:login:{login}"
+def record_failed_attempt(login: str, ip: str | None) -> None:
+    window = settings.LOGIN_LOCKOUT_WINDOW_SECONDS
+    for k in (_key("login", login), _key("ip", ip or "unknown")):
+        attempts = cache.get(k, 0) + 1
+        cache.set(k, attempts, timeout=window)
 
 
-def _ip_key(ip: str) -> str:
-    return f"login_attempts:ip:{ip}"
+def is_locked_out(login: str, ip: str | None) -> bool:
+    max_attempts = settings.LOGIN_LOCKOUT_MAX_ATTEMPTS
+    return cache.get(_key("login", login), 0) >= max_attempts or cache.get(_key("ip", ip or "unknown"), 0) >= max_attempts
 
 
-def is_locked_out(login: str, ip: str) -> bool:
-    return (
-        cache.get(_login_key(login), 0) >= LOCKOUT_THRESHOLD
-        or cache.get(_ip_key(ip), 0) >= LOCKOUT_THRESHOLD
-    )
+def clear_lockout(login: str, ip: str | None) -> None:
+    cache.delete(_key("login", login))
+    cache.delete(_key("ip", ip or "unknown"))
 
 
-def register_failed_attempt(login: str, ip: str) -> None:
-    for key in (_login_key(login), _ip_key(ip)):
-        try:
-            cache.incr(key)
-        except ValueError:
-            cache.set(key, 1, timeout=LOCKOUT_WINDOW_SECONDS)
-
-
-def clear_attempts(login: str, ip: str) -> None:
-    cache.delete(_login_key(login))
-    cache.delete(_ip_key(ip))
+def generate_one_time_password(length: int = 10) -> str:
+    alphabet = string.ascii_uppercase + string.digits
+    return "".join(random.choices(alphabet, k=length))

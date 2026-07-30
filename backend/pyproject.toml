@@ -1,52 +1,44 @@
 [project]
-name = "kasbedu-youth-backend"
+name = "backend"
 version = "0.1.0"
+description = "Add your description here"
 requires-python = ">=3.12"
 dependencies = [
+    "celery>=5.6.3",
     "django>=5.1,<5.2",
-    "djangorestframework>=3.15,<3.16",
-    "django-environ>=0.11,<0.12",
-    "psycopg[binary]>=3.2,<3.3",
-    "djangorestframework-simplejwt>=5.3,<5.4",
-    "django-cors-headers>=4.4,<4.5",
+    "django-cors-headers>=4.9.0",
+    "django-environ>=0.14.0",
+    "djangorestframework>=3.17.1",
+    "djangorestframework-simplejwt>=5.5.1",
+    "gunicorn>=26.0.0",
+    "openpyxl>=3.1.5",
+    "psycopg[binary]>=3.3.4",
+    "python-magic>=0.4.27",
+    "redis>=8.0.1",
+    "structlog>=26.1.0",
+    "whitenoise>=6.12.0",
 ]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.6,<0.7",
-    "mypy>=1.11,<1.12",
-    "django-stubs[compatible-mypy]>=5.0,<5.1",
-    "djangorestframework-stubs>=3.15,<3.16",
-    "pytest>=8.3,<8.4",
-    "pytest-django>=4.9,<4.10",
-    "factory-boy>=3.3,<3.4",
+    "django-stubs>=6.0.7",
+    "djangorestframework-stubs>=3.17.0",
+    "factory-boy>=3.3.3",
+    "mypy>=2.3.0",
+    "pytest>=9.1.1",
+    "pytest-django>=4.12.0",
+    "ruff>=0.16.0",
 ]
-
-[tool.ruff]
-line-length = 100
-target-version = "py312"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "DJ"]
-ignore = ["DJ001"]
-
-[tool.ruff.lint.isort]
-known-first-party = ["apps", "config"]
-
-[tool.ruff.lint.per-file-ignores]
-"*/migrations/*.py" = ["E501", "I001"]
-
-[tool.mypy]
-python_version = "3.12"
-plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
-mypy_path = "."
-strict = false
-ignore_missing_imports = true
-
-[tool.django-stubs]
-django_settings_module = "config.settings.dev"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.dev"
 python_files = ["test_*.py"]
 testpaths = ["tests", "apps"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
